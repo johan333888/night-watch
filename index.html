@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Watch — a lighthouse PVT</title>
+<style>
+  :root { --ink: #e8eef7; --muted: #93a4bd; --accent: #ffb347; --bad: #ff5a5a; --good: #6be3a4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050a14; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 7, 15, 0.78); backdrop-filter: blur(3px); }
+  .overlay.hidden { display: none; }
+  .card { width: min(720px, 92vw); max-height: 92vh; overflow: auto; background: #0d1626;
+    border: 1px solid #22314a; border-radius: 14px; padding: 28px 32px; box-shadow: 0 20px 60px #0008; }
+  h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: .5px; }
+  h2 { margin: 0 0 12px; font-size: 22px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  p, li { line-height: 1.5; }
+  ul { padding-left: 20px; margin: 8px 0 18px; }
+  kbd { background: #1d2a40; border: 1px solid #33476a; border-radius: 4px; padding: 1px 6px; font-size: 13px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .seg { display: inline-flex; border: 1px solid #33476a; border-radius: 8px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--muted); border: 0; padding: 9px 14px; cursor: pointer; font-size: 14px; }
+  .seg button.on { background: #22314a; color: var(--ink); }
+  .btn { background: var(--accent); color: #1b1203; border: 0; border-radius: 8px; padding: 11px 22px;
+    font-size: 16px; font-weight: 700; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid #33476a; font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+  td { padding: 6px 4px; border-bottom: 1px solid #1c2a40; }
+  td:nth-child(2) { text-align: right; font-weight: 600; }
+  td:nth-child(3) { color: var(--muted); width: 60px; padding-left: 10px; }
+  tr.head td { color: var(--accent); font-weight: 700; border-bottom: 1px solid #33476a; padding-top: 14px; }
+  .rank { font-size: 18px; margin: 4px 0 10px; }
+  .rank b { color: var(--accent); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  #rtChart { width: 100%; height: 170px; background: #0a1220; border-radius: 8px; margin-top: 8px; }
+  .advice { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--accent); background: #121e33; border-radius: 4px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- Start screen -->
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1>🌊 Night Watch</h1>
+    <p class="sub">A 3-minute Psychomotor Vigilance Test disguised as a lighthouse shift.</p>
+    <p>You are the keeper of a lighthouse on a stormy night. Ships in distress fire a
+      <b style="color:#ff6a3d">red flare</b> on the horizon at unpredictable moments.
+      The instant you see it, swing your beam onto the ship.</p>
+    <ul>
+      <li>Respond with <kbd>Space</kbd> — or tap / click <i>anywhere</i> on the screen.</li>
+      <li>The faster you respond, the more points (and a bigger streak bonus).</li>
+      <li>Slower than 0.5 s and the ship drifts onto the rocks (a <b>lapse</b>).</li>
+      <li>Firing the beam when there is no flare wastes it (a <b>false start</b>, −200 points).</li>
+    </ul>
+    <div class="row">
+      <span style="color:var(--muted)">Cue:</span>
+      <div class="seg" id="modeSeg">
+        <button data-mode="visual">Visual only</button>
+        <button data-mode="av" class="on">Visual + foghorn sound</button>
+      </div>
+    </div>
+    <div class="row">
+      <span style="color:var(--muted)">Shift length:</span>
+      <div class="seg" id="durSeg">
+        <button data-dur="180" class="on">3 min</button>
+        <button data-dur="300">5 min</button>
+        <button data-dur="30">30 s (demo)</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:22px">
+      <button class="btn" id="startBtn">Start shift</button>
+      <span style="color:var(--muted); font-size:13px">Sit comfortably, rest a finger on <kbd>Space</kbd>.</span>
+    </div>
+  </div>
+</div>
+
+<!-- Results screen -->
+<div class="overlay hidden" id="results">
+  <div class="card">
+    <h2>Shift report</h2>
+    <div class="rank" id="rankLine"></div>
+    <div class="grid2">
+      <table id="statsTable"></table>
+      <table id="metricsTable"></table>
+    </div>
+    <canvas id="rtChart"></canvas>
+    <div class="advice" id="advice"></div>
+    <div class="row" style="margin-top:18px">
+      <button class="btn" id="againBtn">New shift</button>
+      <button class="btn ghost" id="csvBtn">Download trial data (CSV)</button>
+    </div>
+  </div>
+</div>
+
+<script src="pvt-metrics.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
